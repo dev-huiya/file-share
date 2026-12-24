@@ -1,0 +1,9 @@
+node_modules
+docs
+.github
+.env
+dist
+data
+.git
+.impeccable
+*.md

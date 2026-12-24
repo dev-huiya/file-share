@@ -1,0 +1,26 @@
+services:
+  file-share:
+    image: huiya/file-share:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      # named volume
+      - file-share-data:/data
+      # 폴더에 저장하려면 위 줄 대신 아래 줄을 쓰세요. / To use a folder instead:
+      # - ./data:/data
+    environment:
+      # 비밀번호는 여기에 적지 않습니다. 첫 실행 로그의 셋업 코드로 웹에서 정합니다.
+      # No passwords here: set them in the browser with the setup code from the log.
+      # 링크와 QR에 쓸 HTTPS 주소. 예: https://share.example.com
+      BASE_URL: ${BASE_URL:-}
+      # 리버스 프록시의 IP나 대역. 예: 172.16.0.0/12
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # 앱 앞에 겹쳐 있는 프록시 수. 보통 1
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
+      # 폴더 마운트의 소유자
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+
+volumes:
+  file-share-data:

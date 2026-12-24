@@ -1,0 +1,97 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+
+:root {
+  color-scheme: light;
+  --radius: 0.75rem;
+  --background: oklch(0.977 0.003 165);
+  --foreground: oklch(0.23 0.015 165);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.42 0.085 165);
+  --primary-foreground: oklch(0.99 0.005 165);
+  --secondary: oklch(0.94 0.008 165);
+  --secondary-foreground: oklch(0.29 0.02 165);
+  --muted: oklch(0.94 0.008 165);
+  --muted-foreground: oklch(0.47 0.018 165);
+  --accent: oklch(0.94 0.015 165);
+  --accent-foreground: oklch(0.29 0.02 165);
+  --destructive: oklch(0.53 0.19 27);
+  --border: oklch(0.89 0.009 165);
+  --input: oklch(0.82 0.012 165);
+  --ring: oklch(0.55 0.1 165);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --background: oklch(0.2 0.01 165);
+    --foreground: oklch(0.94 0.006 165);
+    --card: oklch(0.245 0.012 165);
+    --popover: oklch(0.27 0.013 165);
+    --primary: oklch(0.8 0.115 165);
+    --primary-foreground: oklch(0.21 0.035 165);
+    --secondary: oklch(0.31 0.014 165);
+    --secondary-foreground: oklch(0.94 0.006 165);
+    --muted: oklch(0.29 0.013 165);
+    --muted-foreground: oklch(0.74 0.014 165);
+    --accent: oklch(0.33 0.02 165);
+    --accent-foreground: oklch(0.96 0.006 165);
+    --destructive: oklch(0.72 0.16 25);
+    --border: oklch(0.34 0.014 165);
+    --input: oklch(0.43 0.016 165);
+    --ring: oklch(0.7 0.1 165);
+  }
+}
+
+@theme inline {
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --animate-caret-blink: caret-blink 1.2s ease-out infinite;
+  @keyframes caret-blink {
+    0%, 70%, 100% { opacity: 1; }
+    20%, 50% { opacity: 0; }
+  }
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html { -webkit-tap-highlight-color: transparent; }
+  body {
+    @apply bg-background text-foreground min-h-dvh font-sans antialiased;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    caret-color: var(--primary);
+  }
+  ::selection { background: var(--primary); color: var(--primary-foreground); }
+  button, [role="tab"], [role="switch"] { touch-action: manipulation; }
+  button:not(:disabled) { cursor: pointer; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

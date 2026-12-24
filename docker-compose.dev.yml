@@ -1,0 +1,6 @@
+# 소스에서 직접 빌드해 띄울 때 / To build from source:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+services:
+  file-share:
+    image: file-share:dev
+    build: .
