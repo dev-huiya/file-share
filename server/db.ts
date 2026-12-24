@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS shares (
   text TEXT,
   status TEXT NOT NULL,           -- uploading | ready
   owner TEXT NOT NULL,
+  sender TEXT,                    -- admin | uploader | guest. 예전 버전에서 보낸 것은 NULL일 수 있다
   password_hash TEXT,
   created_at INTEGER NOT NULL,
   touched_at INTEGER NOT NULL,
@@ -52,6 +53,7 @@ export type Share = {
   text: string | null
   status: "uploading" | "ready"
   owner: string
+  sender: Role | null
   password_hash: string | null
   created_at: number
   touched_at: number
@@ -79,9 +81,15 @@ export class Db {
     this.raw.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;")
     this.raw.exec(SCHEMA)
     // 예전 버전에서 만든 DB에 없는 칸을 더한다
-    const columns = this.all<{ name: string }>("PRAGMA table_info(files)").map((column) => column.name)
+    const columnsOf = (table: string) => this.all<{ name: string }>(`PRAGMA table_info(${table})`).map((column) => column.name)
+    const columns = columnsOf("files")
     if (!columns.includes("crc32")) this.raw.exec("ALTER TABLE files ADD COLUMN crc32 INTEGER")
     if (!columns.includes("thumb")) this.raw.exec("ALTER TABLE files ADD COLUMN thumb INTEGER NOT NULL DEFAULT 0")
+    if (!columnsOf("shares").includes("sender"))
+      this.raw.exec(`
+        ALTER TABLE shares ADD COLUMN sender TEXT;
+        UPDATE shares SET sender = (SELECT role FROM sessions WHERE sessions.id = shares.owner);
+      `)
   }
 
   get<T>(sql: string, ...params: SQLInputValue[]): T | undefined {

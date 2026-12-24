@@ -58,7 +58,7 @@ export function SharePage({ id, config }: { id: string; config: AppConfig }) {
 
   if (missing)
     return (
-      <div className="mx-auto flex w-full max-w-md flex-col items-start gap-4 pt-[8dvh]">
+      <div className="mx-auto flex w-full max-w-md flex-col items-start gap-4 pt-[8svh]">
         <h1 className="text-2xl font-bold tracking-tight">{t("notFoundTitle")}</h1>
         <p className="text-muted-foreground">{t("notFoundBody")}</p>
         <Button onClick={() => navigate("/", true)}>{t("home")}</Button>
@@ -66,7 +66,7 @@ export function SharePage({ id, config }: { id: string; config: AppConfig }) {
     )
   if (!data)
     return error ? (
-      <div className="mx-auto flex w-full max-w-md flex-col items-start gap-4 pt-[8dvh]">
+      <div className="mx-auto flex w-full max-w-md flex-col items-start gap-4 pt-[8svh]">
         <p role="alert">{error}</p>
         <Button onClick={() => void load()}>{t("codeOpen")}</Button>
       </div>
@@ -101,7 +101,7 @@ export function SharePage({ id, config }: { id: string; config: AppConfig }) {
 
       {share.hasText && opened?.text && (
         <section className="flex flex-col gap-3">
-          <div className="max-h-[60dvh] overflow-y-auto rounded-xl border bg-card px-4 py-3.5 leading-relaxed whitespace-pre-wrap select-text">
+          <div className="max-h-[60svh] overflow-y-auto rounded-xl border bg-card px-4 py-3.5 leading-relaxed whitespace-pre-wrap select-text">
             <Linked text={opened.text} />
           </div>
           <Button size={owner ? "default" : "lg"} variant={owner ? "outline" : "default"} onClick={() => copyWithToast(opened.text!)}>
@@ -140,7 +140,7 @@ export function SharePage({ id, config }: { id: string; config: AppConfig }) {
                     <img
                       src={`${fileUrl(opened.grant, file.id)}?${many && file.thumb ? "thumb" : "inline"}`} alt={file.name} loading="lazy" decoding="async"
                       onError={() => setBroken((current) => new Set(current).add(file.id))}
-                      className={many ? "aspect-square w-full rounded-lg bg-muted object-cover" : "max-h-[60dvh] w-full rounded-lg bg-muted object-contain"}
+                      className={many ? "aspect-square w-full rounded-lg bg-muted object-cover" : "max-h-[60svh] w-full rounded-lg bg-muted object-contain"}
                     />
                   </Original>
                   <span className={many ? "mt-1.5 truncate text-sm font-medium" : "mt-2 font-medium break-all"}>{file.name}</span>

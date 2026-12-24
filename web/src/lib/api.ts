@@ -24,6 +24,8 @@ export type PublicShare = {
 }
 export type OwnerShare = PublicShare & {
   codes: { en: string; ko: string }
+  /** 예전 버전에서 보낸 것은 누가 보냈는지 모를 수 있다 */
+  sender: "admin" | "uploader" | "guest" | null
   preview: string | null
   previewComplete: boolean
   opens: number

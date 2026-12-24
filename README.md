@@ -16,6 +16,8 @@
 
 다른 사람에게 줄 때는 코드를 불러 주세요. 공유할 때마다 `빨간 고래 우산` 같은 한글 코드와 `moon fish` 같은 영어 코드가 함께 나오는데 어느 쪽을 입력해도 열립니다. 대소문자나 띄어쓰기는 틀려도 되고 `o`를 `0`으로 잘못 쳐도 알아서 고칩니다. 옆에 있는 사람이라면 QR 코드를 찍게 하는 편이 빠릅니다.
 
+업로드 비밀번호를 받은 사람이나 로그인하지 않은 사람이 보낸 항목은 관리자 화면에 따로 모입니다. 관리자는 비밀번호가 걸린 항목까지 모두 열고 지울 수 있습니다. 설정도 관리자 화면에서 바꿉니다.
+
 그 밖에 이런 기능이 있습니다.
 
 - 여러 파일을 보내고 ZIP 하나로 한번에 받거나 파일별로 받기
@@ -113,7 +115,7 @@ HTTPS로 접속했을 때만 됩니다.
 
 ## 환경변수
 
-전부 비워 둬도 동작합니다. 만료 기간과 용량, 업로드 비밀번호는 로그인한 뒤 설정 화면에서 바꿉니다.
+전부 비워 둬도 동작합니다. 만료 기간과 용량, 업로드 비밀번호는 로그인한 뒤 관리자 화면의 설정에서 바꿉니다.
 
 | 이름 | 기본값 | 설명 |
 |---|---|---|
@@ -180,7 +182,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 
 A self-hosted service for moving files and text between your phone and computer. The app itself is available in English and Korean.
 
-Every share gets an English code (`moon fish`) and a Korean code (`빨간 고래 우산`); either one opens it. There is also a QR code and a link. Devices logged in with the admin password see sent items right away, with no code to type.
+Every share gets an English code (`moon fish`) and a Korean code (`빨간 고래 우산`); either one opens it. There is also a QR code and a link. Devices logged in with the admin password see each other's items right away, with no code to type. Items sent by anyone else are listed on the admin page, where the admin can open and delete all of them, including password-protected ones.
 
 **HTTPS is required, for example through a reverse proxy.** Plain HTTP works for a quick look, but passwords and files are not encrypted, and installing the app (PWA) and the phone share menu are unavailable.
 

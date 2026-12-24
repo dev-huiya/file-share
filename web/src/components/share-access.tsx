@@ -1,6 +1,6 @@
 import { CopyIcon, LinkIcon, RefreshCwIcon, ShareIcon, Trash2Icon } from "lucide-react"
 import qrcode from "qrcode-generator"
-import { useMemo, useState } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import { toast } from "sonner"
 import { DurationInput } from "@/components/duration-input"
 import { copyWithToast } from "@/components/share-list"
@@ -95,34 +95,43 @@ export function ShareAccess({ share, config, onChange }: {
           <Button variant="outline" className="flex-1" onClick={() => patch({ newCodes: true }, t("newCodesDone"))}>
             <RefreshCwIcon /> {t("newCodes")}
           </Button>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="outline" className="flex-1 text-destructive hover:text-destructive"><Trash2Icon /> {t("delete")}</Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>{t("deleteTitle")}</AlertDialogTitle>
-                <AlertDialogDescription>{t("deleteBody")}</AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-                <AlertDialogAction
-                  variant="destructive"
-                  onClick={() =>
-                    api("DELETE", `/api/shares/${share.id}`).then(
-                      () => { toast.success(t("deleted")); navigate("/", true) },
-                      (error) => toast.error(errorText(error)),
-                    )
-                  }
-                >
-                  {t("delete")}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <DeleteShare id={share.id} onDeleted={() => navigate("/", true)}>
+            <Button variant="outline" className="flex-1 text-destructive hover:text-destructive"><Trash2Icon /> {t("delete")}</Button>
+          </DeleteShare>
         </div>
       </section>
     </div>
+  )
+}
+
+export function DeleteShare({ id, name, onDeleted, children }: { id: string; name?: string; onDeleted: () => void; children: ReactNode }) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t("deleteTitle")}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {name && <span className="mb-1 block font-medium break-all text-foreground">{name}</span>}
+            {t("deleteBody")}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            onClick={() =>
+              api("DELETE", `/api/shares/${id}`).then(
+                () => { toast.success(t("deleted")); onDeleted() },
+                (error) => toast.error(errorText(error)),
+              )
+            }
+          >
+            {t("delete")}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
 

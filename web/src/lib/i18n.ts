@@ -37,6 +37,11 @@ const ko = {
   imageTip: "휴대폰에서는 사진을 길게 눌러 사진첩에 저장할 수 있어요.",
   // 로그인
   loginBody: "이 기기에서는 {n}일 동안 다시 묻지 않아요.", loginBodyShort: "한 번 로그인하면 이 기기를 기억해요.",
+  // 관리자
+  admin: "관리자", shares: "공유", sharesOthers: "다른 사람이 보낸 항목", sharesAll: "전체", filterSender: "보낸 사람",
+  senderAdmin: "관리자", senderUploader: "업로드 비밀번호", senderGuest: "로그인 안 함", senderUnknown: "보낸 사람 모름",
+  othersEmptyTitle: "다른 사람이 보낸 항목이 없어요", othersEmptyBody: "업로드 비밀번호로 로그인했거나 로그인 없이 보낸 항목이 여기에 모여요.",
+  hasPassword: "비밀번호 있음", more: "{n}개 더 보기",
   // 설정
   storage: "저장 공간", usage: "{used} 사용 중 · 디스크 여유 {free}", shareCount: "공유 {n}개 · 로그인된 기기 {d}대",
   whoCanUpload: "누가 보낼 수 있나요?", modePassword: "비밀번호를 아는 사람만", modeOpen: "누구나",
@@ -119,6 +124,10 @@ const en: typeof ko = {
   imagesTip: "Tap a picture to open the original. Press and hold the original to save it to your photos.",
   imageTip: "On a phone, press and hold a picture to save it to your photos.",
   loginBody: "This device won't be asked again for {n} days.", loginBodyShort: "Log in once and this device is remembered.",
+  admin: "Admin", shares: "Shares", sharesOthers: "From others", sharesAll: "All", filterSender: "Sender",
+  senderAdmin: "Admin", senderUploader: "Upload password", senderGuest: "Not logged in", senderUnknown: "Unknown sender",
+  othersEmptyTitle: "Nothing from others yet", othersEmptyBody: "Items sent with the upload password or without logging in are kept here.",
+  hasPassword: "Has a password", more: "Show {n} more",
   storage: "Storage", usage: "{used} used · {free} free on disk", shareCount: "{n} shares · {d} devices logged in",
   whoCanUpload: "Who can send?", modePassword: "People with a password", modeOpen: "Anyone",
   modeOpenWarn: "On a public server, strangers can fill up your storage.",
@@ -211,6 +220,9 @@ export function formatDuration(seconds: number): string {
     : [Math.max(1, Math.round(seconds / 60)), "minute"]
   return new Intl.NumberFormat(lang, { style: "unit", unit: unit as string, unitDisplay: "long" }).format(value as number)
 }
+
+export const formatTime = (seconds: number) =>
+  new Intl.DateTimeFormat(lang, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(seconds * 1000)
 
 export const formatLeft = (expiresAt: number | null) =>
   expiresAt === null ? t("noExpiry") : t("left", { t: formatDuration(Math.max(0, expiresAt - Date.now() / 1000)) })

@@ -43,7 +43,7 @@ export function PickedFiles({ files, disabled, onAdd, onRemove }: {
         </p>
         <Button type="button" variant="ghost" className="text-primary" disabled={disabled} onClick={onAdd}><PlusIcon /> {t("addFiles")}</Button>
       </div>
-      <div className="max-h-[50dvh] overflow-y-auto">
+      <div className="max-h-[50svh] overflow-y-auto">
         {images.length > 0 && (
           <ul className="grid grid-cols-3 gap-2.5 p-3 sm:grid-cols-4">
             {images.map((file) => (

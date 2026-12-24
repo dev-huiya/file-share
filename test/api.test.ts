@@ -188,7 +188,18 @@ test("권한: 로그인 없이는 못 올리고, 업로드 비번은 자기 것�
   assert.deepEqual((await uploader.json("GET", "/api/shares")).body.shares.map((s: any) => s.id), [mine.id])
   assert.equal((await uploader.json("DELETE", `/api/shares/${adminShare.id}`)).status, 404)
   assert.equal((await uploader.json("GET", "/api/admin")).status, 401)
-  assert.ok((await admin.json("GET", "/api/shares")).body.shares.some((s: any) => s.id === mine.id))
+  // 다른 사람이 보낸 것은 관리자의 첫 화면이 아니라 관리자 화면에 나온다
+  const ids = async (client: Client, url: string) => (await client.json("GET", url)).body.shares.map((s: any) => s.id) as string[]
+  const otherAdmin = await new Client("1.0.4.4").login()
+  assert.ok((await ids(otherAdmin, "/api/shares")).includes(adminShare.id))
+  assert.equal((await ids(admin, "/api/shares")).includes(mine.id), false)
+  assert.deepEqual(await ids(admin, "/api/admin/shares?who=others"), [mine.id])
+  const { body: all } = await admin.json("GET", "/api/admin/shares?limit=2")
+  assert.deepEqual(all.shares.map((s: any) => [s.id, s.sender]), [[adminShare.id, "admin"], [mine.id, "uploader"]])
+  assert.ok(all.total > 2)
+  assert.equal((await admin.req("GET", `/api/admin/shares?since=${all.version}`)).status, 204)
+  assert.equal((await uploader.json("GET", "/api/admin/shares")).status, 401)
+  assert.equal((await stranger.json("GET", "/api/admin/shares")).status, 401)
   await admin.json("PUT", "/api/admin/settings", { uploadPassword: "changed-pass" })
   assert.equal((await uploader.json("POST", "/api/shares", { text: "x" })).status, 401)
   assert.equal(JSON.stringify((await admin.json("GET", "/api/admin")).body).includes("Hash"), false)
@@ -315,10 +326,18 @@ test("예전 DB에 없는 칸을 더하고 내용은 그대로 둔다", () => {
   const old = new DatabaseSync(path.join(dir, "app.db"))
   old.exec(`CREATE TABLE files (id TEXT PRIMARY KEY, share_id TEXT NOT NULL, position INTEGER NOT NULL,
     name TEXT NOT NULL, size INTEGER NOT NULL, received INTEGER NOT NULL DEFAULT 0);
-    INSERT INTO files VALUES ('f', 's', 0, 'a.txt', 5, 5)`)
+    INSERT INTO files VALUES ('f', 's', 0, 'a.txt', 5, 5);
+    CREATE TABLE sessions (id TEXT PRIMARY KEY, role TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+    INSERT INTO sessions VALUES ('u', 'uploader', 0, 0);
+    CREATE TABLE shares (id TEXT PRIMARY KEY, code_en TEXT NOT NULL UNIQUE, code_ko TEXT NOT NULL UNIQUE, text TEXT, status TEXT NOT NULL,
+      owner TEXT NOT NULL, password_hash TEXT, created_at INTEGER NOT NULL, touched_at INTEGER NOT NULL, expires_at INTEGER,
+      max_opens INTEGER, opens INTEGER NOT NULL DEFAULT 0);
+    INSERT INTO shares VALUES ('s', 'a', 'a', 't', 'ready', 'u', NULL, 0, 0, NULL, NULL, 0), ('gone', 'b', 'b', 't', 'ready', 'x', NULL, 0, 0, NULL, NULL, 0)`)
   old.close()
   const db = new Db(dir)
   assert.deepEqual({ ...db.get<object>("SELECT * FROM files") }, { id: "f", share_id: "s", position: 0, name: "a.txt", size: 5, received: 5, crc32: null, thumb: 0 })
+  // 로그인 기록이 남아 있으면 누가 보냈는지 채우고, 없으면 비워 둔다
+  assert.deepEqual(db.all<{ sender: string | null }>("SELECT sender FROM shares ORDER BY rowid").map((s) => s.sender), ["uploader", null])
   db.close()
   fs.rmSync(dir, { recursive: true, force: true })
 })
