@@ -21,6 +21,14 @@ services:
       # 폴더 마운트의 소유자
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
+      # 로그를 얼마나 남길지. debug, info, warn, error
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    # 로그가 디스크를 채우지 않게 30MB까지만 둡니다. / Keep at most 30 MB of logs.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
 
 volumes:
   file-share-data:

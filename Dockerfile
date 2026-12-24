@@ -27,6 +27,8 @@ COPY --from=web /app/dist ./dist
 # docker compose exec file-share reset-password
 RUN printf '#!/bin/sh\nexec docker-entrypoint.sh node /app/server/reset-password.ts\n' > /usr/local/bin/reset-password \
  && chmod +x /usr/local/bin/docker-entrypoint.sh /usr/local/bin/reset-password
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
 ENV NODE_ENV=production DATA_DIR=/data PORT=8080 PUID=1000 PGID=1000
 VOLUME /data
 EXPOSE 8080

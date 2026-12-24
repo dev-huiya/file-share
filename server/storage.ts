@@ -2,6 +2,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { ReadableStream as NodeStream } from "node:stream/web"
 import { crc32 } from "node:zlib"
+import { log } from "./log.ts"
 import type { Part } from "./zip.ts"
 
 /** 디스크를 한 번에 읽고 쓰는 크기 */
@@ -87,7 +88,14 @@ export class Storage {
         position += size
         if (from > to) continue
         if (Buffer.isBuffer(part)) yield part.subarray(from, to + 1)
-        else yield* fs.createReadStream(part.path, { start: from, end: to, highWaterMark: BLOCK })
+        else
+          try {
+            yield* fs.createReadStream(part.path, { start: from, end: to, highWaterMark: BLOCK })
+          } catch (error) {
+            // 이미 응답을 보내기 시작해서 상태 코드로는 알릴 수 없다
+            log.error("could not read a stored file", {}, error)
+            throw error
+          }
       }
     }
     return NodeStream.from(chunks()) as ReadableStream<Uint8Array>

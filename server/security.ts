@@ -65,9 +65,10 @@ export function parseProxies(value: string): BlockList {
   for (const item of value.split(",").map((s) => s.trim()).filter(Boolean)) {
     const [address, prefix] = item.split("/")
     const version = isIP(address ?? "")
-    if (!version) throw new Error(`TRUSTED_PROXIES: invalid address "${item}"`)
+    if (!version) throw new Error(`TRUSTED_PROXIES: "${item}" is not an IP address or CIDR range such as 172.16.0.0/12. Host names do not work`)
     const family = version === 6 ? "ipv6" : "ipv4"
     if (prefix === undefined) list.addAddress(address!, family)
+    else if (!/^\d+$/.test(prefix) || Number(prefix) > (version === 6 ? 128 : 32)) throw new Error(`TRUSTED_PROXIES: invalid range "${item}"`)
     else list.addSubnet(address!, Number(prefix), family)
   }
   return list

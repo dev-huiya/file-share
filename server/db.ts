@@ -1,6 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { DatabaseSync, type SQLInputValue } from "node:sqlite"
+import { log } from "./log.ts"
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -83,10 +84,14 @@ export class Db {
     // 예전 버전에서 만든 DB에 없는 칸을 더한다
     const columnsOf = (table: string) => this.all<{ name: string }>(`PRAGMA table_info(${table})`).map((column) => column.name)
     const columns = columnsOf("files")
-    if (!columns.includes("crc32")) this.raw.exec("ALTER TABLE files ADD COLUMN crc32 INTEGER")
-    if (!columns.includes("thumb")) this.raw.exec("ALTER TABLE files ADD COLUMN thumb INTEGER NOT NULL DEFAULT 0")
+    const add = (name: string, sql: string) => {
+      log.info("updating the database", { add: name })
+      this.raw.exec(sql)
+    }
+    if (!columns.includes("crc32")) add("files.crc32", "ALTER TABLE files ADD COLUMN crc32 INTEGER")
+    if (!columns.includes("thumb")) add("files.thumb", "ALTER TABLE files ADD COLUMN thumb INTEGER NOT NULL DEFAULT 0")
     if (!columnsOf("shares").includes("sender"))
-      this.raw.exec(`
+      add("shares.sender", `
         ALTER TABLE shares ADD COLUMN sender TEXT;
         UPDATE shares SET sender = (SELECT role FROM sessions WHERE sessions.id = shares.owner);
       `)
