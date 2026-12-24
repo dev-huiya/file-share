@@ -208,6 +208,7 @@ export async function createApp(config: Config) {
   const ownerView = (share: Share) => ({
     ...publicView(share),
     codes: { en: share.code_en, ko: share.code_ko },
+    sender: share.sender,
     // 목록에서 바로 복사할 수 있도록 짧은 텍스트는 통째로 준다
     preview: share.text?.slice(0, 2000) ?? null,
     previewComplete: (share.text?.length ?? 0) <= 2000,
@@ -361,9 +362,9 @@ export async function createApp(config: Config) {
         if (s.maxTotalSize && usedBytes() + total > s.maxTotalSize) throw new ApiError(507, "storage_full")
         const codes = newCodes()
         db.run(
-          `INSERT INTO shares (id, code_en, code_ko, text, status, owner, password_hash, created_at, touched_at, expires_at, max_opens)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          id, codes.en, codes.ko, text, status, session.id, passwordHash, now(), now(), expiresAt, maxOpens as number | null,
+          `INSERT INTO shares (id, code_en, code_ko, text, status, owner, sender, password_hash, created_at, touched_at, expires_at, max_opens)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          id, codes.en, codes.ko, text, status, session.id, session.role, passwordHash, now(), now(), expiresAt, maxOpens as number | null,
         )
         files.forEach((file, position) =>
           db.run(
@@ -443,12 +444,15 @@ export async function createApp(config: Config) {
 
   // ---------- 내 공유 ----------
 
+  const listVersion = (session: Session) => `${boot}.${changes}.${session.id.slice(0, 8)}`
+
   app.get("/api/shares", (c) => {
     const session = c.get("session")
     if (!session) return c.json({ shares: [], version: null })
-    const version = `${boot}.${changes}.${session.id.slice(0, 8)}`
+    const version = listVersion(session)
     if (c.req.query("since") === version) return c.body(null, 204)
-    const mine = session.role === "admin" ? "1 = 1 OR owner = ?" : "owner = ?"
+    // 관리자 기기끼리는 서로 보낸 것을 함께 본다. 다른 사람이 보낸 것은 관리자 화면에 모은다
+    const mine = session.role === "admin" ? "owner = ? OR sender = 'admin' OR sender IS NULL" : "owner = ?"
     const shares = db.all<Share>(
       `SELECT * FROM shares WHERE (${mine}) AND status = 'ready' ORDER BY created_at DESC, rowid DESC LIMIT 200`,
       session.id,
@@ -624,6 +628,18 @@ export async function createApp(config: Config) {
         devices: db.get<{ n: number }>("SELECT COUNT(*) AS n FROM sessions WHERE role != 'guest' AND expires_at > ?", now())!.n,
       },
     })
+  })
+
+  app.get("/api/admin/shares", (c) => {
+    requireAdmin(c)
+    const version = listVersion(c.get("session")!)
+    if (c.req.query("since") === version) return c.body(null, 204)
+    const limit = Math.min(Math.max(Math.trunc(Number(c.req.query("limit"))) || 50, 1), 1000)
+    const where = `status = 'ready' AND (expires_at IS NULL OR expires_at > ?) AND (max_opens IS NULL OR opens < max_opens)
+      ${c.req.query("who") === "others" ? "AND sender IS NOT 'admin'" : ""}`
+    const shares = db.all<Share>(`SELECT * FROM shares WHERE ${where} ORDER BY created_at DESC, rowid DESC LIMIT ?`, now(), limit)
+    const { n: total } = db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM shares WHERE ${where}`, now())!
+    return c.json({ shares: shares.map(ownerView), total, version })
   })
 
   app.put("/api/admin/settings", async (c) => {

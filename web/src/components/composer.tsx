@@ -171,7 +171,7 @@ export function Composer({ config, active }: { config: AppConfig; active: boolea
           disabled={sending}
           aria-label={t("text")}
           placeholder={t(files.length ? "textWithFiles" : "textPlaceholder")}
-          className={`max-h-[40dvh] resize-none rounded-xl bg-card px-4 py-3 text-base shadow-none md:text-base dark:bg-card ${text ? "min-h-24" : "min-h-12"}`}
+          className={`max-h-[40svh] resize-none rounded-xl bg-card px-4 py-3 text-base shadow-none md:text-base dark:bg-card ${text ? "min-h-24" : "min-h-12"}`}
         />
       )}
 

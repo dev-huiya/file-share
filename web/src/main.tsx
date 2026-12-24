@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, LogOutIcon, Settings2Icon } from "lucide-react"
+import { ArrowLeftIcon, LayoutDashboardIcon, LogOutIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { Button } from "@/components/ui/button"
@@ -49,11 +49,12 @@ function App() {
   const shareId = /^\/s\/([\w-]+)\/?$/.exec(path)?.[1]
   // 셋업 중에 설정이 끝나도 완료 화면까지 보여 주려고, 새로 불러온 config가 올 때까지 이 화면을 유지한다
   const isSetup = config.needsSetup && !shareId
-  const isHome = !isSetup && !shareId && path !== "/login" && path !== "/admin"
+  const isAdmin = /^\/admin(\/settings)?\/?$/.test(path)
+  const isHome = !isSetup && !shareId && path !== "/login" && !isAdmin
   const page = shareId ? <SharePage key={shareId} id={shareId} config={config} />
     : isSetup ? <Setup onDone={load} />
-    : path === "/login" || (path === "/admin" && config.role !== "admin") ? <Login onLogin={load} />
-    : path === "/admin" ? <Admin onSaved={load} onLogout={logout} />
+    : path === "/login" || (isAdmin && config.role !== "admin") ? <Login onLogin={load} />
+    : isAdmin ? <Admin tab={path.startsWith("/admin/settings") ? "settings" : "shares"} onSaved={load} onLogout={logout} />
     : null
 
   return (
@@ -66,8 +67,8 @@ function App() {
           {config.siteName}
         </a>
         <Button variant="ghost" className="px-3 text-muted-foreground" onClick={() => setLang(lang === "ko" ? "en" : "ko")}>{t("switchLang")}</Button>
-        {config.role === "admin" && path !== "/admin" && (
-          <Button variant="ghost" size="icon" aria-label={t("settings")} onClick={() => navigate("/admin")}><Settings2Icon /></Button>
+        {config.role === "admin" && !isAdmin && (
+          <Button variant="ghost" size="icon" aria-label={t("admin")} onClick={() => navigate("/admin")}><LayoutDashboardIcon /></Button>
         )}
         {config.role === "uploader" && (
           <Button variant="ghost" size="icon" aria-label={t("logout")} onClick={() => void logout()}><LogOutIcon /></Button>

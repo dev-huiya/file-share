@@ -14,7 +14,7 @@ export function Home({ config, active }: { config: AppConfig; active: boolean })
 
   if (!config.canUpload)
     return (
-      <div className="mx-auto flex w-full max-w-md flex-col gap-6 pt-[8dvh]">
+      <div className="mx-auto flex w-full max-w-md flex-col gap-6 pt-[8svh]">
         <h1 className="text-2xl font-bold tracking-tight">{t("codeTitle")}</h1>
         {active && <CodeInput />}
         <Button variant="ghost" className="text-muted-foreground" onClick={() => navigate("/login")}>{t("loginToSend")}</Button>

@@ -80,7 +80,8 @@
 
 @layer base {
   * { @apply border-border outline-ring/50; }
-  html { -webkit-tap-highlight-color: transparent; }
+  /* 두 번 눌러도 확대되지 않게 한다. 두 손가락 확대는 그대로 된다 */
+  html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   body {
     @apply bg-background text-foreground min-h-dvh font-sans antialiased;
     word-break: keep-all;
@@ -88,8 +89,12 @@
     caret-color: var(--primary);
   }
   ::selection { background: var(--primary); color: var(--primary-foreground); }
-  button, [role="tab"], [role="switch"] { touch-action: manipulation; }
   button:not(:disabled) { cursor: pointer; }
+}
+
+/* iOS는 글자가 16px보다 작은 입력칸을 누르면 화면을 확대한다. 가로 화면과 iPad에서도 줄어들지 않게 한다 */
+@media (any-pointer: coarse) {
+  input:not([data-input-otp]), textarea, select { font-size: 16px !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {

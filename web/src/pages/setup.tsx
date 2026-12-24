@@ -197,7 +197,7 @@ export function Setup({ onDone }: { onDone: () => Promise<void> }) {
 
   if (step === 4)
     return (
-      <div className="mx-auto flex w-full max-w-md flex-col gap-5 pt-[4dvh]">
+      <div className="mx-auto flex w-full max-w-md flex-col gap-5 pt-[4svh]">
         <div className="grid size-12 place-items-center rounded-full bg-primary text-primary-foreground"><CheckIcon className="size-6" /></div>
         <div>
           <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold tracking-tight outline-none">{t("setupDoneTitle")}</h1>
@@ -211,7 +211,7 @@ export function Setup({ onDone }: { onDone: () => Promise<void> }) {
 
   const current = steps[step]!
   return (
-    <form className="mx-auto flex w-full max-w-md flex-col gap-6 pt-[4dvh]" onSubmit={(event) => { event.preventDefault(); if (!busy) next() }}>
+    <form className="mx-auto flex w-full max-w-md flex-col gap-6 pt-[4svh]" onSubmit={(event) => { event.preventDefault(); if (!busy) next() }}>
       <div
         role="progressbar" aria-label={t("setupProgress")} aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={step + 1}
         className="grid grid-cols-4 gap-1.5"

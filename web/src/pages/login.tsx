@@ -14,7 +14,7 @@ export function Login({ onLogin }: { onLogin: () => Promise<void> }) {
 
   return (
     <form
-      className="mx-auto flex w-full max-w-md flex-col gap-5 pt-[8dvh]"
+      className="mx-auto flex w-full max-w-md flex-col gap-5 pt-[8svh]"
       onSubmit={async (event) => {
         event.preventDefault()
         setBusy(true)
