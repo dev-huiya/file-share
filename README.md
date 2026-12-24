@@ -124,6 +124,25 @@ HTTPS로 접속했을 때만 됩니다.
 | `TRUSTED_PROXY_HOPS` | `1` | 앱 앞에 겹쳐 있는 프록시 수. 예를 들어 Cloudflare 뒤에 nginx를 두면 2입니다. 실제보다 크게 적으면 방문자가 IP를 속일 수 있습니다. |
 | `PUID`, `PGID` | `1000` | `/data`를 소유할 사용자와 그룹 |
 | `PORT` | `8080` | 컨테이너 안에서 쓰는 포트 |
+| `LOG_LEVEL` | `info` | 로그를 얼마나 남길지. `debug`, `info`, `warn`, `error` |
+
+## 접속이 안 될 때
+
+먼저 로그를 보세요.
+
+```sh
+docker compose logs --tail 100 file-share
+```
+
+| 로그 | 뜻 |
+|---|---|
+| `ERROR could not start` | 켜지 못했습니다. 바로 뒤에 까닭이 나옵니다. |
+| `ready`는 있는데 접속해도 `request`가 안 나옴 | 요청이 앱까지 오지 않았습니다. `network` 줄의 `addresses`가 프록시와 같은 도커 네트워크인지 확인하세요. |
+| `WARN network changed` | 켜져 있는 동안 도커 네트워크가 끊기거나 바뀌었습니다. 1분마다 확인합니다. |
+| `WARN X-Forwarded-For ignored` | `TRUSTED_PROXIES`에 프록시 주소가 없습니다. `peer`가 내 프록시라면 그 주소나 대역을 넣으세요. |
+| `WARN request`, `ERROR request` | 요청이 거절됐거나 실패했습니다. `error`에 까닭이, `ip`에 방문자 주소가 나옵니다. |
+
+목록 새로고침이나 상태 확인처럼 되풀이되는 요청은 실패했을 때만 남습니다. 전부 보려면 `LOG_LEVEL=debug`로 바꾸세요. 셋업 코드를 빼면 비밀번호와 받기 코드, 파일 이름, 내용은 로그에 남지 않고, 공유 주소는 앞 6자만 나옵니다. 방문자의 IP는 남습니다.
 
 ## 관리자 비밀번호를 잊었다면
 
@@ -196,6 +215,6 @@ The image is [huiya/file-share](https://hub.docker.com/r/huiya/file-share) on Do
 
 Open the setup link from the log (`…/setup#code`) to choose the admin password, who can send, and the limits. Passwords are never read from environment variables. If you forget the admin password, run `docker compose exec file-share reset-password`, restart, and use the new setup code. Files and settings are kept.
 
-Set `BASE_URL` to your HTTPS address, and `TRUSTED_PROXIES` to your proxy's IP or CIDR; otherwise all visitors share one rate limit. Publish the port as `127.0.0.1:8080:8080` so nobody can bypass the proxy and fake their IP. If proxies are chained, set `TRUSTED_PROXY_HOPS` to how many there are. Uploads are sent in 16 MB pieces, so a 20 MB body limit is enough. Everything is stored in `/data`; avoid putting it on SMB or NFS because it holds a SQLite database.
+Set `BASE_URL` to your HTTPS address, and `TRUSTED_PROXIES` to your proxy's IP or CIDR; otherwise all visitors share one rate limit. Publish the port as `127.0.0.1:8080:8080` so nobody can bypass the proxy and fake their IP. If proxies are chained, set `TRUSTED_PROXY_HOPS` to how many there are. Uploads are sent in 16 MB pieces, so a 20 MB body limit is enough. If the site does not open, check `docker compose logs file-share`: `could not start` gives the reason, and `ready` without any `request` lines means the proxy cannot reach the app, so compare the `network` line with your proxy's Docker network. Set `LOG_LEVEL=debug` for more detail. Everything is stored in `/data`; avoid putting it on SMB or NFS because it holds a SQLite database.
 
 Licensed under [AGPL-3.0](LICENSE). If you run a modified version as a network service, you must offer its source to its users. The source link at the bottom of the app uses `homepage` in `package.json`; point it at your modified source.

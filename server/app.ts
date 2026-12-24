@@ -7,6 +7,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie"
 import {
   generateEnglishCode, generateKoreanCode, generateSetupCode, normalizeCode, normalizeSetupCode, randomToken,
 } from "./codes.ts"
+import { log, ref, safePath } from "./log.ts"
 import { Db, type FileRow, type Role, type Session, type Share } from "./db.ts"
 import { FailureLimiter, clientIp, hashPassword, isTrusted, parseProxies, sameText, sha256, verifyPassword } from "./security.ts"
 import {
@@ -27,7 +28,7 @@ export type Config = {
   sourceUrl?: string
 }
 
-type Env = { Bindings: Partial<HttpBindings>; Variables: { session: Session | null; ip: string } }
+type Env = { Bindings: Partial<HttpBindings>; Variables: { session: Session | null; ip: string; error?: string } }
 
 const MIN_ADMIN_PASSWORD = 8
 const MIN_UPLOAD_PASSWORD = 6
@@ -84,10 +85,52 @@ export async function createApp(config: Config) {
   const app = new Hono<Env>()
 
   app.onError((error, c) => {
-    if (error instanceof ApiError) return c.json({ error: error.message, ...error.extra }, error.status)
-    console.error(error)
+    if (error instanceof ApiError) {
+      c.set("error", "field" in error.extra ? `${error.message}:${error.extra.field}` : error.message)
+      return c.json({ error: error.message, ...error.extra }, error.status)
+    }
+    c.set("error", "server_error")
+    log.error("unexpected error", { method: c.req.method, path: safePath(c.req.path) }, error)
     return c.json({ error: "server_error" }, 500)
   })
+
+  // 잘되는 동안 되풀이되는 요청. 실패했을 때와 LOG_LEVEL=debug일 때만 남긴다
+  const isRoutine = (method: string, path: string) =>
+    path === "/api/health" || path === "/api/config" || path.startsWith("/assets/") || /\.(png|svg|js|webmanifest)$/.test(path) ||
+    (method === "GET" && (path === "/api/shares" || path === "/api/admin/shares")) ||
+    (method === "PUT" && path.includes("/files/"))
+
+  /** 응답을 다 보낸 뒤에 남긴다. 도중에 끊긴 것도 알 수 있다 */
+  app.use(async (c, next) => {
+    const start = Date.now()
+    const outgoing = c.env?.outgoing
+    const { method, path } = c.req
+    const finish = () => {
+      const { status } = c.res
+      const aborted = !!outgoing && !outgoing.writableFinished
+      const peer = c.env?.incoming?.socket.remoteAddress?.replace(/^::ffff:/, "") ?? remote
+      const ip = c.get("ip")
+      const level = status === 500 ? "error" : status >= 400 || aborted ? "warn" : isRoutine(method, path) ? "debug" : "info"
+      log[level]("request", {
+        method, path: safePath(path), status, ms: Date.now() - start, ip, via: peer !== ip && peer,
+        error: c.get("error"), range: c.req.header("range"), aborted,
+      })
+    }
+    const remote = c.env?.incoming?.socket.remoteAddress?.replace(/^::ffff:/, "")
+    outgoing?.once("close", finish)
+    await next()
+    if (!outgoing) finish()
+  })
+
+  // 프록시 설정이 빠졌거나 어긋난 것을 주소마다 한 번만 알린다
+  const warnedPeers = new Set<string>()
+  function checkProxy(peer: string, forwarded: string | undefined) {
+    if (!forwarded || isTrusted(proxies, peer) || warnedPeers.has(peer) || warnedPeers.size >= 20) return
+    warnedPeers.add(peer)
+    log.warn("X-Forwarded-For ignored because the sender is not in TRUSTED_PROXIES. If this is your proxy, add its address", {
+      peer: peer.replace(/^::ffff:/, ""), TRUSTED_PROXIES: config.trustedProxies || "(empty)",
+    })
+  }
 
   const isHttps = (c: Context<Env>) =>
     baseUrl?.startsWith("https://") ||
@@ -95,6 +138,7 @@ export async function createApp(config: Config) {
       c.req.header("x-forwarded-proto") === "https")
 
   app.use(async (c, next) => {
+    checkProxy(c.env?.incoming?.socket.remoteAddress ?? "local", c.req.header("x-forwarded-for"))
     c.set("ip", clientIp(proxies, c.env?.incoming?.socket.remoteAddress ?? "local", c.req.header("x-forwarded-for"), hops))
     const site = c.req.header("sec-fetch-site")
     if (!["GET", "HEAD"].includes(c.req.method) && site && site !== "same-origin" && site !== "none")
@@ -220,10 +264,11 @@ export async function createApp(config: Config) {
   const usedBytes = () =>
     db.get<{ total: number }>("SELECT COALESCE(SUM(size), 0) AS total FROM files")!.total
 
-  async function removeShare(id: string) {
+  async function removeShare(id: string, reason: string) {
     db.run("DELETE FROM shares WHERE id = ?", id)
     changed()
-    await storage.remove(id).catch((error) => console.error(`remove ${id}:`, error))
+    log.info("share removed", { share: ref(id), reason })
+    await storage.remove(id).catch((error) => log.error("could not remove files", { share: ref(id) }, error))
   }
 
   // ---------- 설정과 로그인 ----------
@@ -291,6 +336,7 @@ export async function createApp(config: Config) {
     })
     setupCode = null
     startSession(c, "admin")
+    log.info("setup finished", { ip: c.get("ip") })
     return c.json({ role: "admin" }, 201)
   })
 
@@ -308,6 +354,7 @@ export async function createApp(config: Config) {
     if (!role) throw new ApiError(401, "wrong_password")
     loginByIp.refund(ip)
     startSession(c, role)
+    log.info("login", { role, ip })
     return c.json({ role })
   })
 
@@ -378,6 +425,10 @@ export async function createApp(config: Config) {
       throw error
     }
     if (status === "ready") changed()
+    log.info(status === "ready" ? "share ready" : "upload started", {
+      share: ref(id), sender: session.role, files: files.length, bytes: total, text: !!text, password: !!passwordHash,
+      expires: expiresAt === null ? "never" : new Date(expiresAt * 1000).toISOString(), ip: c.get("ip"),
+    })
     return c.json({ id, status, files: files.map(({ id, size }) => ({ id, size })) }, 201)
   })
 
@@ -410,6 +461,9 @@ export async function createApp(config: Config) {
       const received = file.received + written
       db.run("UPDATE files SET received = ?, crc32 = ? WHERE id = ?", received, file.crc32 === null ? null : crc, file.id)
       db.run("UPDATE shares SET touched_at = ? WHERE id = ?", now(), share.id)
+      log.debug("chunk saved", { share: ref(share.id), file: ref(file.id), written, received, size: file.size })
+      if (failure === "interrupted")
+        log.warn("upload interrupted, the browser can resume it", { share: ref(share.id), file: ref(file.id), received, size: file.size, ip: c.get("ip") })
       if (failure === "too_large") throw new ApiError(413, "size_mismatch", { received })
       return c.json({ received })
     } finally {
@@ -439,6 +493,7 @@ export async function createApp(config: Config) {
     if (filesOf(share.id).some((file) => file.received !== file.size)) throw new ApiError(409, "incomplete")
     db.run("UPDATE shares SET status = 'ready' WHERE id = ?", share.id)
     changed()
+    log.info("share ready", { share: ref(share.id), seconds: now() - share.created_at })
     return c.json(ownerView({ ...share, status: "ready" }))
   })
 
@@ -469,11 +524,12 @@ export async function createApp(config: Config) {
       db.run("UPDATE shares SET code_en = ?, code_ko = ? WHERE id = ?", codes.en, codes.ko, share.id)
     }
     changed()
+    log.info("share changed", { share: ref(share.id), expiry: "expiresIn" in body, codes: body.newCodes === true })
     return c.json(ownerView(db.get<Share>("SELECT * FROM shares WHERE id = ?", share.id)!))
   })
 
   app.delete("/api/shares/:id", async (c) => {
-    await removeShare(managedShare(c).id)
+    await removeShare(managedShare(c).id, `deleted by ${c.get("session")!.role}`)
     return c.json({ ok: true })
   })
 
@@ -528,6 +584,7 @@ export async function createApp(config: Config) {
       if (!counted) throw new ApiError(404, "not_found")
       changed()
     }
+    log.info("share opened", { share: ref(share.id), by: owner ? "owner" : "visitor", opens: share.opens + (owner ? 0 : 1), max: share.max_opens, ip: c.get("ip") })
     const grant = randomToken(24)
     db.run("INSERT INTO grants (id, share_id, expires_at) VALUES (?, ?, ?)", sha256(grant), share.id, now() + GRANT_TTL)
     return c.json({ grant, text: share.text })
@@ -655,7 +712,13 @@ export async function createApp(config: Config) {
       putSetting(db, "uploadPasswordHash", password === null ? null : await hashPassword(password))
       db.run("DELETE FROM sessions WHERE role = 'uploader'")
     }
+    const before: Record<string, unknown> = settings()
+    const edited = Object.entries(parsed.value).filter(([key, value]) => before[key] !== value)
     for (const [key, value] of Object.entries(parsed.value)) putSetting(db, key, value)
+    log.info("settings saved", {
+      ...Object.fromEntries(edited),
+      uploadPassword: body.uploadPassword === undefined ? null : body.uploadPassword === null ? "removed" : "changed", ip: c.get("ip"),
+    })
     return c.json({ settings: adminView() })
   })
 
@@ -672,12 +735,14 @@ export async function createApp(config: Config) {
     if (await verifyPassword(next, settings().uploadPasswordHash)) throw new ApiError(400, "same_password")
     putSetting(db, "adminPasswordHash", await hashPassword(next))
     db.run("DELETE FROM sessions WHERE role = 'admin' AND id != ?", c.get("session")!.id)
+    log.info("admin password changed", { ip: c.get("ip") })
     return c.json({ ok: true })
   })
 
   app.post("/api/admin/logout-all", (c) => {
     requireAdmin(c)
     db.run("DELETE FROM sessions WHERE id != ?", c.get("session")!.id)
+    log.info("other devices logged out", { ip: c.get("ip") })
     return c.json({ ok: true })
   })
 
@@ -736,21 +801,37 @@ export async function createApp(config: Config) {
     const t = now()
     db.run("DELETE FROM grants WHERE expires_at <= ?", t)
     db.run("DELETE FROM sessions WHERE expires_at <= ?", t)
-    const dead = db.all<{ id: string }>(
-      `SELECT id FROM shares WHERE (expires_at IS NOT NULL AND expires_at <= ?)
+    const dead = db.all<{ id: string; status: string; expires_at: number | null }>(
+      `SELECT id, status, expires_at FROM shares WHERE (expires_at IS NOT NULL AND expires_at <= ?)
          OR (status = 'uploading' AND touched_at <= ?)
          OR (max_opens IS NOT NULL AND opens >= max_opens AND NOT EXISTS (SELECT 1 FROM grants WHERE share_id = shares.id))`,
       t, t - STALE_UPLOAD,
     )
-    for (const { id } of dead) await removeShare(id)
+    for (const { id, status, expires_at } of dead)
+      await removeShare(id, expires_at !== null && expires_at <= t ? "expired" : status === "uploading" ? "upload abandoned" : "all opens used")
     // 삭제 도중 꺼졌을 때 남은 폴더. 방금 만든 폴더는 아직 DB에 없을 수 있어 한 시간 지난 것만 지운다
     for (const id of await storage.list()) {
       if (db.get("SELECT 1 FROM shares WHERE id = ?", id)) continue
       const stat = await fs.promises.stat(storage.dir(id)).catch(() => null)
-      if (stat && Date.now() - stat.mtimeMs > HOUR * 1000) await storage.remove(id)
+      if (stat && Date.now() - stat.mtimeMs > HOUR * 1000) {
+        log.info("leftover files removed", { share: ref(id) })
+        await storage.remove(id)
+      }
     }
     for (const limiter of [codeByIp, codeGlobal, loginByIp, sharePassByIp, sharePassGlobal]) limiter.sweep()
   }
 
-  return { app, db, sweep, setupCode }
+  /** 시작할 때 로그에 남길 상태. 비밀값은 넣지 않는다 */
+  async function summary() {
+    const s = settings()
+    return {
+      setup: adminHash() ? "done" : "needed",
+      shares: db.get<{ n: number }>("SELECT COUNT(*) AS n FROM shares")!.n,
+      used: usedBytes(), free: await storage.freeBytes(),
+      uploadMode: s.uploadMode, uploadPassword: s.uploadPasswordHash ? "set" : "none",
+      screen: config.staticDir && fs.existsSync(path.join(config.staticDir, "index.html")) ? "ok" : "missing",
+    }
+  }
+
+  return { app, db, sweep, setupCode, summary }
 }
